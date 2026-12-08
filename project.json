@@ -1,0 +1,5 @@
+{
+  "projectName": "Shipment Tracker",
+  "projectDescription": "A single-page logistics app for managing shipment status, refresh simulation, notifications, exports, and shipment history using in-memory app tables.",
+  "structureVersion": "1.0"
+}
