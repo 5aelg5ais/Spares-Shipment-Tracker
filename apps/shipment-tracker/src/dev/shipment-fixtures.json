@@ -1,0 +1,170 @@
+{
+  "crf9c_tlkp_shipment_access_type": [
+    {
+      "crf9c_tlkp_shipment_access_typeid": "00000000-0000-4000-8000-000000000001",
+      "crf9c_accesslevel": "Admin"
+    },
+    {
+      "crf9c_tlkp_shipment_access_typeid": "00000000-0000-4000-8000-000000000002",
+      "crf9c_accesslevel": "Editor"
+    },
+    {
+      "crf9c_tlkp_shipment_access_typeid": "00000000-0000-4000-8000-000000000003",
+      "crf9c_accesslevel": "View"
+    }
+  ],
+  "cr9e5_tlkp_shipment_dest_det": [
+    {
+      "cr9e5_tlkp_shipment_dest_detid": "00000000-0000-4000-8000-000000000011",
+      "cr9e5_detachment": "North Detachment"
+    },
+    {
+      "cr9e5_tlkp_shipment_dest_detid": "00000000-0000-4000-8000-000000000012",
+      "cr9e5_detachment": "South Detachment"
+    }
+  ],
+  "cr9e5_tlkp_shipment_status": [
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000025",
+      "cr9e5_status_name": "Arrived at Destination Country"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000023",
+      "cr9e5_status_name": "Delayed"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000024",
+      "cr9e5_status_name": "Delivered"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000022",
+      "cr9e5_status_name": "In-Transit (Air-D)"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000026",
+      "cr9e5_status_name": "In-Transit (Air-I)"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000027",
+      "cr9e5_status_name": "In-Transit (Land)"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000021",
+      "cr9e5_status_name": "Pending Airwaybill"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000028",
+      "cr9e5_status_name": "Pending RTAF Letter Clearance"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000029",
+      "cr9e5_status_name": "Pending Departure"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000030",
+      "cr9e5_status_name": "Pending Spare Return to SD"
+    },
+    {
+      "cr9e5_tlkp_shipment_statusid": "00000000-0000-4000-8000-000000000034",
+      "cr9e5_status_name": "Pending STF Collection"
+    }
+  ],
+  "crf9c_tbl_shipment_users": [
+    {
+      "crf9c_tbl_shipment_usersid": "00000000-0000-4000-8000-000000000031",
+      "crf9c_personnelname": "admin@example.test",
+      "crf9c_AccessRights@odata.bind": "/crf9c_tlkp_shipment_access_types(00000000-0000-4000-8000-000000000001)",
+      "crf9c_detachments": "North Detachment, South Detachment"
+    },
+    {
+      "crf9c_tbl_shipment_usersid": "00000000-0000-4000-8000-000000000032",
+      "crf9c_personnelname": "editor@example.test",
+      "crf9c_AccessRights@odata.bind": "/crf9c_tlkp_shipment_access_types(00000000-0000-4000-8000-000000000002)",
+      "crf9c_detachments": "North Detachment"
+    },
+    {
+      "crf9c_tbl_shipment_usersid": "00000000-0000-4000-8000-000000000033",
+      "crf9c_personnelname": "viewer@example.test",
+      "crf9c_AccessRights@odata.bind": "/crf9c_tlkp_shipment_access_types(00000000-0000-4000-8000-000000000003)",
+      "crf9c_detachments": "North Detachment, South Detachment"
+    }
+  ],
+  "cr9e5_tbl_shipment_details": [
+    {
+      "cr9e5_tbl_shipment_detailsid": "00000000-0000-4000-8000-000000000041",
+      "cr9e5_shipment_id": "Shipment_1",
+      "cr9e5_ac_tail_no": "DEMO-01",
+      "cr9e5_airwaybill": "AWB-DEMO-101",
+      "cr9e5_demanddatetime": "2026-12-04T01:00:00.000Z",
+      "cr9e5_DestinationDetachment@odata.bind": "/cr9e5_tlkp_shipment_dest_dets(00000000-0000-4000-8000-000000000011)",
+      "cr9e5_Status@odata.bind": "/cr9e5_tlkp_shipment_statuses(00000000-0000-4000-8000-000000000022)",
+      "cr9e5_iod_number": "IOD-DEMO-101",
+      "cr9e5_mpn": "MPN-DEMO-101",
+      "cr9e5_nsn": "NSN-DEMO-101",
+      "cr9e5_quantity": 1,
+      "cr9e5_sparesdescription": "Hydraulic seal kit"
+    },
+    {
+      "cr9e5_tbl_shipment_detailsid": "00000000-0000-4000-8000-000000000042",
+      "cr9e5_shipment_id": "Shipment_2",
+      "cr9e5_ac_tail_no": "DEMO-02",
+      "cr9e5_airwaybill": "AWB-DEMO-102",
+      "cr9e5_demanddatetime": "2026-12-05T01:00:00.000Z",
+      "cr9e5_DestinationDetachment@odata.bind": "/cr9e5_tlkp_shipment_dest_dets(00000000-0000-4000-8000-000000000012)",
+      "cr9e5_Status@odata.bind": "/cr9e5_tlkp_shipment_statuses(00000000-0000-4000-8000-000000000023)",
+      "cr9e5_iod_number": "IOD-DEMO-102",
+      "cr9e5_mpn": "MPN-DEMO-102",
+      "cr9e5_nsn": "NSN-DEMO-102",
+      "cr9e5_quantity": 2,
+      "cr9e5_sparesdescription": "Cabin pressure sensor"
+    },
+    {
+      "cr9e5_tbl_shipment_detailsid": "00000000-0000-4000-8000-000000000043",
+      "cr9e5_shipment_id": "Shipment_3",
+      "cr9e5_ac_tail_no": "DEMO-03",
+      "cr9e5_airwaybill": "AWB-DEMO-103",
+      "cr9e5_demanddatetime": "2026-12-06T01:00:00.000Z",
+      "cr9e5_DestinationDetachment@odata.bind": "/cr9e5_tlkp_shipment_dest_dets(00000000-0000-4000-8000-000000000011)",
+      "cr9e5_Status@odata.bind": "/cr9e5_tlkp_shipment_statuses(00000000-0000-4000-8000-000000000024)",
+      "cr9e5_iod_number": "IOD-DEMO-103",
+      "cr9e5_mpn": "MPN-DEMO-103",
+      "cr9e5_nsn": "NSN-DEMO-103",
+      "cr9e5_quantity": 3,
+      "cr9e5_sparesdescription": "Landing light assembly"
+    }
+  ],
+  "cr9e5_tbl_shipment_status_history": [
+    {
+      "cr9e5_tbl_shipment_status_historyid": "00000000-0000-4000-8000-000000000051",
+      "cr9e5_history_id": "HIS-DEMO-101",
+      "cr9e5_modifiedby": "Local Admin",
+      "cr9e5_Shipment_ID@odata.bind": "/cr9e5_tbl_shipment_detailses(00000000-0000-4000-8000-000000000041)",
+      "cr9e5_Status@odata.bind": "/cr9e5_tlkp_shipment_statuses(00000000-0000-4000-8000-000000000021)",
+      "cr9e5_timestamp": "2026-12-04T03:00:00.000Z"
+    },
+    {
+      "cr9e5_tbl_shipment_status_historyid": "00000000-0000-4000-8000-000000000052",
+      "cr9e5_history_id": "HIS-DEMO-102",
+      "cr9e5_modifiedby": "Local Admin",
+      "cr9e5_Shipment_ID@odata.bind": "/cr9e5_tbl_shipment_detailses(00000000-0000-4000-8000-000000000041)",
+      "cr9e5_Status@odata.bind": "/cr9e5_tlkp_shipment_statuses(00000000-0000-4000-8000-000000000022)",
+      "cr9e5_timestamp": "2026-12-04T05:00:00.000Z"
+    },
+    {
+      "cr9e5_tbl_shipment_status_historyid": "00000000-0000-4000-8000-000000000053",
+      "cr9e5_history_id": "HIS-DEMO-103",
+      "cr9e5_modifiedby": "Local Admin",
+      "cr9e5_Shipment_ID@odata.bind": "/cr9e5_tbl_shipment_detailses(00000000-0000-4000-8000-000000000042)",
+      "cr9e5_Status@odata.bind": "/cr9e5_tlkp_shipment_statuses(00000000-0000-4000-8000-000000000023)",
+      "cr9e5_timestamp": "2026-12-05T05:00:00.000Z"
+    },
+    {
+      "cr9e5_tbl_shipment_status_historyid": "00000000-0000-4000-8000-000000000054",
+      "cr9e5_history_id": "HIS-DEMO-104",
+      "cr9e5_modifiedby": "Local Admin",
+      "cr9e5_Shipment_ID@odata.bind": "/cr9e5_tbl_shipment_detailses(00000000-0000-4000-8000-000000000043)",
+      "cr9e5_Status@odata.bind": "/cr9e5_tlkp_shipment_statuses(00000000-0000-4000-8000-000000000024)",
+      "cr9e5_timestamp": "2026-12-06T05:00:00.000Z"
+    }
+  ]
+}

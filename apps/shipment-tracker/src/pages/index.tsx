@@ -32,12 +32,14 @@ import type { TblShipmentUsers } from '@/generated/models/tbl-shipment-users-mod
 
 import type { TlkpShipmentStatus } from '@/generated/models/tlkp-shipment-status-model';
 import { useUser } from '@/hooks/use-user';
+import { useDirectoryUsers } from '@/hooks/use-directory-users';
+import { isLocalDevelopment } from '@/dev/local-mode';
 import { cn } from '@/lib/utils';
 
 type FormState = { iODNumber: string; aCTailNo: string; airwaybill: string; flightNumber: string; statusId: string; destinationId: string; demandDateTime: string; etd: string; eta: string; mPN: string; nSN: string; sparesDescription: string; quantity: string; remarks: string };
 const emptyForm: FormState = { iODNumber: '', aCTailNo: '', airwaybill: '', flightNumber: '', statusId: '', destinationId: '', demandDateTime: '', etd: '', eta: '', mPN: '', nSN: '', sparesDescription: '', quantity: '1', remarks: '' };
 // Temporary bypass: set to true to restore the preserved role and detachment checks.
-const ACCESS_RIGHTS_ENFORCED = false;
+const enforceDeployedAccessRights = false;
 const formatDateTime = (value?: string) => value ? format(new Date(value), 'MMM d, yyyy, h:mm a') : '—';
 const combineDateAndTime = (date: Date, current: string) => { const prior = current ? new Date(current) : new Date(); date.setHours(prior.getHours(), prior.getMinutes(), 0, 0); return date.toISOString(); };
 
@@ -92,6 +94,8 @@ function DateTimeField({ id, label, value, onChange, required = false }: { id: s
 }
 
 export default function HomePage() {
+  const localMode = import.meta.env.DEV && isLocalDevelopment();
+  const enforceAccessRights = localMode || enforceDeployedAccessRights;
   const { data: user } = useUser();
   const { data: accessTypes = [], isLoading: accessTypesLoading, isError: accessTypesError } = useTlkpShipmentAccessTypeList({ orderBy: ['accessLevel asc'] });
   const { data: shipments = [], isLoading: shipmentsLoading, isError: shipmentsError } = useTblShipmentDetailsList({ orderBy: ['demandDateTime desc'] });
@@ -105,6 +109,7 @@ export default function HomePage() {
   const [search, setSearch] = useState(''); const [statusFilter, setStatusFilter] = useState('all'); const [destinationFilter, setDestinationFilter] = useState('all');
   const [selectedId, setSelectedId] = useState<string>(); const [dialogOpen, setDialogOpen] = useState(false); const [accessDialogOpen, setAccessDialogOpen] = useState(false); const [editing, setEditing] = useState<TblShipmentDetails>(); const [toDelete, setToDelete] = useState<TblShipmentDetails>(); const [form, setForm] = useState<FormState>(emptyForm);
   const [personnelName, setPersonnelName] = useState(''); const [newAccessTypeId, setNewAccessTypeId] = useState(''); const [selectedDetachmentIds, setSelectedDetachmentIds] = useState<string[]>([]);
+  const { data: localPersonnel = [] } = useDirectoryUsers(localMode ? personnelName : '');
   const selected = shipments.find((item: TblShipmentDetails) => item.id === selectedId) ?? shipments[0];
   const filtered = useMemo(() => shipments.filter((item: TblShipmentDetails) => { const q = search.trim().toLowerCase(); const statusId = item.status?.id; const destinationId = item.destinationDetachment?.id; return (!q || [item.shipmentID, item.iODNumber, item.airwaybill ?? '', item.flightNumber ?? '', item.aCTailNo, item.mPN, item.nSN].some((value: string) => value.toLowerCase().includes(q))) && (statusFilter === 'all' || statusId === statusFilter) && (destinationFilter === 'all' || destinationId === destinationFilter); }), [destinationFilter, search, shipments, statusFilter]);
   const selectedHistory = selected ? history.filter((event: TblShipmentStatusHistory) => event.shipmentID?.id === selected.id) : [];
@@ -115,8 +120,8 @@ export default function HomePage() {
     return shipmentUsers.find((record: TblShipmentUsers) => record.personnelName.trim().toLocaleLowerCase() === normalizedCurrentUserEmail);
   }, [normalizedCurrentUserEmail, shipmentUsers]);
   const accessLevel = currentAccess?.accessRights?.accessLevel?.trim().toLocaleLowerCase() ?? 'view';
-  const isAdmin = !ACCESS_RIGHTS_ENFORCED || (Boolean(currentAccess) && accessLevel === 'admin');
-  const isEditor = !ACCESS_RIGHTS_ENFORCED || (Boolean(currentAccess) && accessLevel === 'editor');
+  const isAdmin = !enforceAccessRights || (Boolean(currentAccess) && accessLevel === 'admin');
+  const isEditor = !enforceAccessRights || (Boolean(currentAccess) && accessLevel === 'editor');
   const canManageShipments = isAdmin || isEditor;
   const assignedDetachmentNames = useMemo(() => new Set((currentAccess?.detachments ?? '').split(',').map((name: string) => name.trim().toLocaleLowerCase()).filter(Boolean)), [currentAccess?.detachments]);
   const canManageDestination = (destinationName?: string) => Boolean(destinationName) && (isAdmin || (isEditor && assignedDetachmentNames.has(destinationName!.trim().toLocaleLowerCase())));
@@ -314,8 +319,8 @@ export default function HomePage() {
       <div className="rounded-md border bg-muted p-4 text-muted-foreground">
         <p className="text-sm">{user?.fullName ?? 'Current user'}</p>
         <p className="text-sm">{currentUserEmail || 'Email unavailable'}</p>
-        <p className="mt-1 text-lg font-semibold text-foreground">{ACCESS_RIGHTS_ENFORCED ? (accessLoading ? 'Checking access…' : accessError ? 'Access unavailable' : currentAccess?.accessRights?.accessLevel ?? 'View') : 'Full access (temporary)'}</p>
-        <p className="mt-1 text-sm">{ACCESS_RIGHTS_ENFORCED ? (currentAccess ? `Detachments: ${currentAccess.detachments}` : 'No access assignment found. Default view-only access applies.') : 'Access-rights restrictions are currently disabled for all users.'}</p>
+        <p className="mt-1 text-lg font-semibold text-foreground">{enforceAccessRights ? (accessLoading ? 'Checking access…' : accessError ? 'Access unavailable' : currentAccess?.accessRights?.accessLevel ?? 'View') : 'Full access (temporary)'}</p>
+        <p className="mt-1 text-sm">{enforceAccessRights ? (currentAccess ? `Detachments: ${currentAccess.detachments}` : 'No access assignment found. Default view-only access applies.') : 'Access-rights restrictions are currently disabled for all users.'}</p>
       </div>
       <Accordion type="single" collapsible className="rounded-md border px-4">
         <AccordionItem value="diagnostics">
@@ -331,7 +336,7 @@ export default function HomePage() {
                   ['Assignment match', currentAccess ? `Matched record ${currentAccess.id}` : 'No matching assignment'],
                   ['Configured role', currentAccess?.accessRights?.accessLevel ?? 'View (default)'],
                   ['Configured detachments', currentAccess?.detachments || 'None'],
-                  ['Enforcement mode', ACCESS_RIGHTS_ENFORCED ? 'Role and detachment checks active' : 'Temporarily disabled for all users'],
+                  ['Enforcement mode', enforceAccessRights ? 'Role and detachment checks active' : 'Temporarily disabled for all users'],
                   ['Create and edit', canManageShipments ? 'Allowed' : 'Not allowed'],
                   ['Administration', isAdmin ? 'Allowed' : 'Not allowed'],
                 ].map((entry: string[]) => <div key={entry[0]} className="min-w-0"><dt className="text-sm text-muted-foreground">{entry[0]}</dt><dd className="break-words font-medium text-foreground">{entry[1]}</dd></div>)}
@@ -396,7 +401,10 @@ export default function HomePage() {
         <div><h3 className="font-semibold">Assign user access</h3><p className="text-sm text-muted-foreground">Create an assignment or update the existing assignment for the personnel email address.</p></div>
         <div className="space-y-2">
           <Label htmlFor="personnel-name">Personnel email</Label>
-          <Input id="personnel-name" type="email" value={personnelName} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPersonnelName(event.target.value)} placeholder="Enter personnel email" autoComplete="email" required />
+          <Input id="personnel-name" type="email" value={personnelName} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPersonnelName(event.target.value)} placeholder="Enter personnel email" autoComplete="email" list={localMode ? 'local-personnel' : undefined} required />
+          {localMode && <datalist id="local-personnel">
+            {localPersonnel.map((person) => <option key={person.Id} value={person.UserPrincipalName}>{person.DisplayName}</option>)}
+          </datalist>}
           <p className="text-sm text-muted-foreground">Enter the email address used to sign in to Microsoft 365.</p>
         </div>
         <div className="space-y-2"><Label>Access type</Label><Select value={newAccessTypeId} onValueChange={selectAccessType}><SelectTrigger className="w-full"><SelectValue placeholder={accessTypesLoading ? 'Loading access types…' : 'Select access type'} /></SelectTrigger><SelectContent>{accessTypes.filter((item: TlkpShipmentAccessType) => item.id && item.accessLevel.trim()).map((item: TlkpShipmentAccessType) => <SelectItem key={item.id} value={item.id}>{item.accessLevel}</SelectItem>)}</SelectContent></Select>{accessTypesError && <p className="text-sm text-destructive">Access types could not be loaded.</p>}</div>

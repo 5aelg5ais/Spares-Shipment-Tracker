@@ -1,5 +1,24 @@
 # React + TypeScript + Vite
 
+## Develop with sample shipments
+
+From this app folder in the VS Code terminal, run `npm.cmd install` on first
+setup and then `npm.cmd run dev -- --host 127.0.0.1`. Open
+[the local tracker](http://127.0.0.1:5173/?useLocalData=true). Use the port printed
+by Vite if it differs from 5173, and keep `?useLocalData=true` in the URL.
+
+- The local toolbar switches between the sample Admin, Editor, and Viewer accounts.
+  The Editor can manage shipments assigned to North Detachment.
+- Create and edit shipments through the app. IndexedDB keeps edits for the same
+  browser profile and URL origin, including across refreshes. Use the same hostname
+  and port to return to the same data.
+- Edit [shipment-fixtures.json](src/dev/shipment-fixtures.json) to add sample rows
+  or change lookup values. Preserve the row IDs and corresponding lookup links.
+  Use **Reset sample data** to load the fixtures again. Reset clears local edits
+  for that origin.
+- Local mode is available on the Vite development server. The deployed app uses
+  Dataverse and the Microsoft 365 user context.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

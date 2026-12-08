@@ -3,6 +3,7 @@ import { initialize } from '@microsoft/power-apps/app';
 
 import type { User } from '@/generated/models/Office365UsersModel';
 import { Office365UsersService } from '@/generated/services/Office365UsersService';
+import { isLocalDevelopment } from '@/dev/local-mode';
 
 const wait = (milliseconds: number) => new Promise<void>((resolve: () => void) => window.setTimeout(resolve, milliseconds));
 
@@ -14,6 +15,14 @@ export function useDirectoryUsers(searchTerm: string) {
     queryFn: async () => {
       if (normalizedSearch.length === 0) {
         return [];
+      }
+
+      if (import.meta.env.DEV && isLocalDevelopment()) {
+        const { getLocalDirectory } = await import('@/dev/local-users');
+        const search = normalizedSearch.toLowerCase();
+        return getLocalDirectory().filter(({ DisplayName, UserPrincipalName }) =>
+          DisplayName.toLowerCase().includes(search) || UserPrincipalName.toLowerCase().includes(search),
+        );
       }
 
       await wait(500);

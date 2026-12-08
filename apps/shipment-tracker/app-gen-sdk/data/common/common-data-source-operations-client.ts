@@ -13,6 +13,12 @@ import type {
   DataSourceType,
   TableToTypescriptMapping,
 } from './table-mapping-types';
+import { isLocalDevelopment } from '@/dev/local-mode';
+import { createIndexedDbOperations } from '@/dev/indexed-db-client';
+
+const developmentOperations = import.meta.env.DEV
+  ? createIndexedDbOperations()
+  : undefined;
 
 export const commonDataSourceOperations: Record<
   DataSourceType,
@@ -27,12 +33,11 @@ export function getCommonDataSourceOperations(
   tableMetadata: TableToTypescriptMapping,
 ): CommonDataSourceOperations {
   const dataModelConfig = getDataModelConfig();
-  if (
-    dataModelConfig.useLocalData ||
-    (typeof window !== 'undefined' &&
-      new URLSearchParams(window?.location.search).get('useLocalData') ===
-        'true')
-  ) {
+  if (import.meta.env.DEV && developmentOperations && isLocalDevelopment()) {
+    return developmentOperations;
+  }
+
+  if (dataModelConfig.useLocalData) {
     return localDataSourceOperations;
   }
 

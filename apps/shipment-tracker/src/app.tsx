@@ -11,9 +11,11 @@ import ErrorBoundary from '@/components/system/error-boundary';
 
 import HomePage from '@/pages/index';
 import NotFoundPage from '@/pages/not-found';
+import { isLocalDevelopment } from '@/dev/local-mode';
 
 function App() {
   useEffect(() => {
+    if (import.meta.env.DEV && isLocalDevelopment()) return;
     initialize();
   }, []);
   return (

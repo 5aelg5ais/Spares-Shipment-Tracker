@@ -7,7 +7,7 @@
     <title>App Builder</title>
   </head>
   <body>
-    <script>history.replaceState({}, '', '/');</script>
+    <script>history.replaceState({}, '', '/' + ('%DEV%' === 'true' ? location.search : ''));</script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

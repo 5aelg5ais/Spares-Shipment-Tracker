@@ -64,6 +64,7 @@ function throwIfInputDataIsIncorrect(
 }
 
 export class AppGenLocalDataClient implements IAppGenDataClient {
+  private readonly initialRows?: LocalData[];
   private localData: LocalData[] = [];
   private isInitialized: boolean = false;
   private dataModelConfig: DataModelConfig = {
@@ -72,6 +73,10 @@ export class AppGenLocalDataClient implements IAppGenDataClient {
     id: 'config-id-not-loaded',
     iterationId: 'config-iteration-id-not-loaded',
   };
+
+  public constructor(initialRows?: LocalData[]) {
+    this.initialRows = initialRows;
+  }
 
   public reset(): void {
     this.isInitialized = false;
@@ -84,7 +89,7 @@ export class AppGenLocalDataClient implements IAppGenDataClient {
     }
 
     this.dataModelConfig = getDataModelConfig();
-    this.localData = this.dataModelConfig.tableMappings
+    this.localData = this.initialRows ?? this.dataModelConfig.tableMappings
       .filter((x) => x.dataSourceType === 'InMemory' && x.initialData)
       .map((x) => {
         return {
