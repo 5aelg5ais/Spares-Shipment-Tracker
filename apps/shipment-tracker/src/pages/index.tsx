@@ -35,11 +35,19 @@ import { useUser } from '@/hooks/use-user';
 import { useDirectoryUsers } from '@/hooks/use-directory-users';
 import { isLocalDevelopment } from '@/dev/local-mode';
 import { cn } from '@/lib/utils';
+import { domesticFlightNumberField, internationalFlightTypeField, shipmentMilestones, shipmentMilestonesEnabled, type InternationalFlightType, type ShipmentMilestoneDates } from '@/lib/shipment-milestones';
 
-type FormState = { iODNumber: string; aCTailNo: string; airwaybill: string; flightNumber: string; statusId: string; destinationId: string; demandDateTime: string; etd: string; eta: string; mPN: string; nSN: string; sparesDescription: string; quantity: string; remarks: string };
-const emptyForm: FormState = { iODNumber: '', aCTailNo: '', airwaybill: '', flightNumber: '', statusId: '', destinationId: '', demandDateTime: '', etd: '', eta: '', mPN: '', nSN: '', sparesDescription: '', quantity: '1', remarks: '' };
+const domesticMilestones = shipmentMilestones.filter(({ key }) => key === "domesticETD" || key === "domesticETA");
+const clearanceMilestones = shipmentMilestones.filter((milestone) => !domesticMilestones.some(({ key }) => key === milestone.key));
+
+const shipmentSectionHeaderClass = 'cursor-pointer rounded-lg border border-[#E4F4FF] bg-[#E4F4FF] px-4 py-3 font-semibold marker:text-muted-foreground';
+
+type FormState = { iODNumber: string; aCTailNo: string; airwaybill: string; flightNumber: string; domesticFlightNumber: string; internationalFlightType: InternationalFlightType | ''; statusId: string; destinationId: string; demandDateTime: string; etd: string; eta: string; milestones: ShipmentMilestoneDates; mPN: string; nSN: string; sparesDescription: string; quantity: string; remarks: string };
+const emptyForm: FormState = { iODNumber: '', aCTailNo: '', airwaybill: '', flightNumber: '', domesticFlightNumber: '', internationalFlightType: '', statusId: '', destinationId: '', demandDateTime: '', etd: '', eta: '', milestones: {}, mPN: '', nSN: '', sparesDescription: '', quantity: '1', remarks: '' };
 // Temporary bypass: set to true to restore the preserved role and detachment checks.
 const enforceDeployedAccessRights = false;
+const internationalFlightETDLabel = 'International Flight Estimated Time of Delivery (ETD)';
+const internationalFlightETALabel = 'International Flight Estimated Time of Arrival (ETA)';
 const formatDateTime = (value?: string) => value ? format(new Date(value), 'MMM d, yyyy, h:mm a') : '—';
 const combineDateAndTime = (date: Date, current: string) => { const prior = current ? new Date(current) : new Date(); date.setHours(prior.getHours(), prior.getMinutes(), 0, 0); return date.toISOString(); };
 
@@ -58,6 +66,7 @@ function DateTimeField({ id, label, value, onChange, required = false }: { id: s
             <PopoverTrigger asChild>
               <Button
                 id={`${id}-date`}
+                data-shipment-date-trigger
                 type="button"
                 variant="outline"
                 className={cn('h-10 w-full min-w-0 justify-start overflow-hidden border-input bg-background px-3 text-left font-normal text-foreground', !selected && 'text-muted-foreground')}
@@ -96,6 +105,8 @@ function DateTimeField({ id, label, value, onChange, required = false }: { id: s
 export default function HomePage() {
   const localMode = import.meta.env.DEV && isLocalDevelopment();
   const enforceAccessRights = localMode || enforceDeployedAccessRights;
+  const showExtraShipmentFields = shipmentMilestonesEnabled();
+  const visibleMilestones = showExtraShipmentFields ? shipmentMilestones : [];
   const { data: user } = useUser();
   const { data: accessTypes = [], isLoading: accessTypesLoading, isError: accessTypesError } = useTlkpShipmentAccessTypeList({ orderBy: ['accessLevel asc'] });
   const { data: shipments = [], isLoading: shipmentsLoading, isError: shipmentsError } = useTblShipmentDetailsList({ orderBy: ['demandDateTime desc'] });
@@ -167,7 +178,7 @@ export default function HomePage() {
     if (!firstDestination) { toast.error('No assigned detachment is available for shipment creation.'); return; }
     const now = new Date(); setEditing(undefined); setForm({ ...emptyForm, statusId: statuses[0]?.id ?? '', destinationId: firstDestination.id, demandDateTime: now.toISOString() }); setDialogOpen(true);
   };
-  const openEdit = (item: TblShipmentDetails) => { if (!item.status?.id || !item.destinationDetachment?.id) { toast.error('This shipment is missing status or destination data and cannot be edited.'); return; } if (!canManageShipment(item)) { toast.error('You cannot edit shipments for this detachment.'); return; } setEditing(item); setForm({ iODNumber: item.iODNumber, aCTailNo: item.aCTailNo, airwaybill: item.airwaybill ?? '', flightNumber: item.flightNumber ?? '', statusId: item.status.id, destinationId: item.destinationDetachment.id, demandDateTime: item.demandDateTime, etd: item.estimatedTimeOfDepartureETD ?? '', eta: item.estimatedTimeOfArrivalETA ?? '', mPN: item.mPN, nSN: item.nSN, sparesDescription: item.sparesDescription, quantity: String(item.quantity), remarks: item.remarks ?? '' }); setDialogOpen(true); };
+  const openEdit = (item: TblShipmentDetails) => { if (!item.status?.id || !item.destinationDetachment?.id) { toast.error('This shipment is missing status or destination data and cannot be edited.'); return; } if (!canManageShipment(item)) { toast.error('You cannot edit shipments for this detachment.'); return; } setEditing(item); setForm({ iODNumber: item.iODNumber, aCTailNo: item.aCTailNo, airwaybill: item.airwaybill ?? '', flightNumber: item.flightNumber ?? '', domesticFlightNumber: item.domesticFlightNumber ?? '', internationalFlightType: item.internationalFlightType ?? '', statusId: item.status.id, destinationId: item.destinationDetachment.id, demandDateTime: item.demandDateTime, etd: item.estimatedTimeOfDepartureETD ?? '', eta: item.estimatedTimeOfArrivalETA ?? '', milestones: Object.fromEntries(visibleMilestones.map(({ key }) => [key, item[key]])), mPN: item.mPN, nSN: item.nSN, sparesDescription: item.sparesDescription, quantity: String(item.quantity), remarks: item.remarks ?? '' }); setDialogOpen(true); };
   const nextShipmentId = () => { const highest = shipments.reduce((max: number, item: TblShipmentDetails) => { const match = /^Shipment_(\d+)$/i.exec(item.shipmentID.trim()); return match ? Math.max(max, Number(match[1])) : max; }, 0); return `Shipment_${highest + 1}`; };
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -179,7 +190,7 @@ export default function HomePage() {
     if (!canManageDestination(destination.detachment)) { toast.error('You can only save shipments for your assigned detachments.'); return; }
     const quantity = Number(form.quantity);
     if (!form.iODNumber.trim() || !form.aCTailNo.trim() || !form.mPN.trim() || !form.nSN.trim() || !form.sparesDescription.trim() || !form.demandDateTime || !Number.isInteger(quantity) || quantity < 1) { toast.error('Complete all required fields and enter a valid quantity.'); return; }
-    const payload = { shipmentID: editing?.shipmentID ?? nextShipmentId(), iODNumber: form.iODNumber.trim(), aCTailNo: form.aCTailNo.trim(), airwaybill: form.airwaybill.trim() || undefined, flightNumber: form.flightNumber.trim() || undefined, status: { id: status.id, statusName: status.statusName }, destinationDetachment: { id: destination.id, detachment: destination.detachment }, demandDateTime: form.demandDateTime, estimatedTimeOfDepartureETD: form.etd || undefined, estimatedTimeOfArrivalETA: form.eta || undefined, mPN: form.mPN.trim(), nSN: form.nSN.trim(), sparesDescription: form.sparesDescription.trim(), quantity, remarks: form.remarks.trim() || undefined };
+    const payload = { shipmentID: editing?.shipmentID ?? nextShipmentId(), iODNumber: form.iODNumber.trim(), aCTailNo: form.aCTailNo.trim(), airwaybill: form.airwaybill.trim() || undefined, flightNumber: form.flightNumber.trim() || undefined, status: { id: status.id, statusName: status.statusName }, destinationDetachment: { id: destination.id, detachment: destination.detachment }, demandDateTime: form.demandDateTime, estimatedTimeOfDepartureETD: form.etd || undefined, estimatedTimeOfArrivalETA: form.eta || undefined, ...form.milestones, ...(showExtraShipmentFields && { internationalFlightType: form.internationalFlightType || null, domesticFlightNumber: form.domesticFlightNumber.trim() || null }), mPN: form.mPN.trim(), nSN: form.nSN.trim(), sparesDescription: form.sparesDescription.trim(), quantity, remarks: form.remarks.trim() || undefined };
     try {
       const saved = editing ? await updateShipment.mutateAsync({ id: editing.id, changedFields: payload }) : await createShipment.mutateAsync(payload);
       setSelectedId(saved.id);
@@ -210,12 +221,77 @@ export default function HomePage() {
       toast.error(error instanceof Error ? error.message : 'Unable to delete the shipment and its status history.');
     }
   };
-  const exportCsv = () => { const headers = ['Shipment ID','IOD Number','A/C Tail No.','Airwaybill','Flight Number','Status','Destination','Demand Date & Time','ETD','ETA','MPN','NSN','Spares Description','Quantity','Remarks']; const rows = filtered.map((item: TblShipmentDetails) => [item.shipmentID,item.iODNumber,item.aCTailNo,item.airwaybill ?? '',item.flightNumber ?? '',item.status?.statusName ?? 'Unassigned',item.destinationDetachment?.detachment ?? 'Unassigned',item.demandDateTime,item.estimatedTimeOfDepartureETD ?? '',item.estimatedTimeOfArrivalETA ?? '',item.mPN,item.nSN,item.sparesDescription,String(item.quantity),item.remarks ?? '']); const csv = [headers,...rows].map((row: string[]) => row.map((cell: string) => `"${cell.replaceAll('"','""')}"`).join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const link = document.createElement('a'); link.href = url; link.download = 'shipment-export.csv'; link.click(); URL.revokeObjectURL(url); };
+  const renderMilestone = ({ key, label }: typeof shipmentMilestones[number]) => (
+      <DateTimeField
+        key={key}
+        id={key}
+        label={label}
+        value={form.milestones[key] ?? ''}
+        onChange={(value) => setForm((current) => ({
+          ...current,
+          milestones: { ...current.milestones, [key]: value || null },
+        }))}
+      />
+  );
+  const detailGroups: { title?: string; fields: (readonly [string, string | number | null | undefined])[] }[] = selected ? [
+    { fields: [
+      ['Tail Num', selected.aCTailNo],
+      ['Destination', selected.destinationDetachment?.detachment ?? 'Unassigned'],
+      ['Demand Date & Time', formatDateTime(selected.demandDateTime)],
+      ['Status', selected.status?.statusName ?? 'Unassigned'],
+      ['IOD Number', selected.iODNumber],
+      ['AWB', selected.airwaybill],
+    ] },
+    { title: 'Spares Information', fields: [
+      ['NSN', selected.nSN],
+      ['MPN', selected.mPN],
+      ['Description', selected.sparesDescription],
+      ['Quantity', selected.quantity],
+      ['Remark', selected.remarks],
+    ] },
+    { title: 'International Transport Information', fields: [
+      ...(showExtraShipmentFields ? [[internationalFlightTypeField.label, selected.internationalFlightType] as const] : []),
+      ['International Flight Number', selected.flightNumber],
+      [internationalFlightETDLabel, formatDateTime(selected.estimatedTimeOfDepartureETD)],
+      [internationalFlightETALabel, formatDateTime(selected.estimatedTimeOfArrivalETA)],
+    ] },
+    ...(showExtraShipmentFields ? [
+      { title: 'Domestic Transport Information', fields: [
+        [domesticFlightNumberField.label, selected.domesticFlightNumber] as const,
+        ...domesticMilestones.map(({ key, label }) => [label, formatDateTime(selected[key] ?? undefined)] as const),
+      ] },
+      { title: 'Clearance & Arrival', fields: clearanceMilestones.map(({ key, label }) => [label, formatDateTime(selected[key] ?? undefined)] as const) },
+    ] : []),
+  ] : [];
+
+  const exportCsv = () => { const headers = ['Shipment ID','IOD Number','A/C Tail No.','Airwaybill','International Flight Number',...(showExtraShipmentFields ? [internationalFlightTypeField.label, domesticFlightNumberField.label] : []),'Status','Destination','Demand Date & Time',internationalFlightETDLabel,internationalFlightETALabel,...visibleMilestones.map(({ label }) => label),'MPN','NSN','Spares Description','Quantity','Remarks']; const rows = filtered.map((item: TblShipmentDetails) => [item.shipmentID,item.iODNumber,item.aCTailNo,item.airwaybill ?? '',item.flightNumber ?? '',...(showExtraShipmentFields ? [item.internationalFlightType ?? '', item.domesticFlightNumber ?? ''] : []),item.status?.statusName ?? 'Unassigned',item.destinationDetachment?.detachment ?? 'Unassigned',item.demandDateTime,item.estimatedTimeOfDepartureETD ?? '',item.estimatedTimeOfArrivalETA ?? '',...visibleMilestones.map(({ key }) => item[key] ?? ''),item.mPN,item.nSN,item.sparesDescription,String(item.quantity),item.remarks ?? '']); const csv = [headers,...rows].map((row: string[]) => row.map((cell: string) => `"${cell.replaceAll('"','""')}"`).join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const link = document.createElement('a'); link.href = url; link.download = 'shipment-export.csv'; link.click(); URL.revokeObjectURL(url); };
 
   return <main className="flex-1 bg-background text-foreground"><div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6 p-4 sm:p-6 lg:p-8">
     <header className="flex flex-col gap-4 rounded-lg border bg-card p-5 text-card-foreground shadow-sm lg:flex-row lg:items-center lg:justify-between"><div><div className="mb-2 flex items-center gap-2"><Truck className="h-6 w-6" /><Badge variant="secondary">Logistics command</Badge></div><h1 className="text-2xl font-semibold">Shipment Tracker</h1><p className="text-muted-foreground">Signed in as {user?.fullName ?? 'Current user'}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setAccessDialogOpen(true)}><ShieldCheck className="mr-2 h-4 w-4" />View Access</Button>{canManageShipments && <Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" />New shipment</Button>}<Button variant="outline" onClick={exportCsv}><Download className="mr-2 h-4 w-4" />Export CSV</Button></div></header>
     <section className="grid grid-cols-3 gap-3">{[{ label: 'Total shipments', value: metrics.total }, { label: 'Active', value: metrics.active }, { label: 'Delayed', value: metrics.delayed }].map((metric: { label: string; value: number }) => <Card key={metric.label}><CardHeader className="p-3"><CardDescription>{metric.label}</CardDescription><CardTitle>{metric.value}</CardTitle></CardHeader></Card>)}</section>
-    <Card><CardHeader><CardTitle>Selected shipment</CardTitle><CardDescription>{selected?.shipmentID ?? 'No shipment selected'}</CardDescription></CardHeader><CardContent>{selected && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[['A/C Tail No.',selected.aCTailNo],['Destination',selected.destinationDetachment?.detachment ?? 'Unassigned'],['Demand Date & Time',formatDateTime(selected.demandDateTime)],['NSN',selected.nSN],['MPN',selected.mPN],['Spares Description',selected.sparesDescription],['Quantity',String(selected.quantity)],['Status',selected.status?.statusName ?? 'Unassigned'],['IOD Number',selected.iODNumber],['Airwaybill',selected.airwaybill],['Flight Number',selected.flightNumber],['ETD',formatDateTime(selected.estimatedTimeOfDepartureETD)],['ETA',formatDateTime(selected.estimatedTimeOfArrivalETA)],['Remarks',selected.remarks]].map((entry: (string | undefined)[]) => <div key={entry[0]}><p className="text-sm text-muted-foreground">{entry[0]}</p><p className="font-medium">{entry[1] || '—'}</p></div>)}</div>}</CardContent></Card>
+    <Card>
+      <CardHeader>
+        <CardTitle>Selected shipment</CardTitle>
+        <CardDescription>{selected?.shipmentID ?? 'No shipment selected'}</CardDescription>
+      </CardHeader>
+      {selected && (
+        <CardContent className="grid gap-3 lg:grid-cols-2">
+          {detailGroups.map(({ title, fields }) => (
+            <section key={title ?? fields[0][0]} className={title ? "min-w-0 rounded-lg border bg-[#E4F4FF] p-4 dark:text-slate-900" : "min-w-0 pb-2 lg:col-span-2"}>
+              {title && <h3 className="mb-3 font-semibold">{title}</h3>}
+              <dl className={title ? "grid gap-3 sm:grid-cols-2" : "grid grid-cols-2 gap-3 sm:grid-cols-3"}>
+                {fields.map(([label, value]) => (
+                  <div key={label}>
+                    <dt className={cn('text-sm text-muted-foreground', title && 'dark:text-slate-600')}>{label}</dt>
+                    <dd className="break-words font-medium">{value === '' || value == null ? '—' : value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </CardContent>
+      )}
+    </Card>
     <section className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
       <Card className="min-w-0 overflow-hidden">
         <CardHeader><CardTitle>Shipment queue</CardTitle><CardDescription>Search and filter the consolidated shipment table.</CardDescription></CardHeader>
@@ -226,10 +302,10 @@ export default function HomePage() {
             <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="w-full min-w-0"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem>{statuses.filter((item: TlkpShipmentStatus) => item?.id).map((item: TlkpShipmentStatus) => <SelectItem key={item.id} value={item.id}>{item.statusName}</SelectItem>)}</SelectContent></Select>
           </div>
           <div className="space-y-3 md:hidden">
-            {filtered.map((item: TblShipmentDetails) => <div key={item.id} className="min-w-0 rounded-md border bg-card p-4 text-card-foreground" onClick={() => setSelectedId(item.id)}><div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-medium">{item.iODNumber}</p><p className="truncate text-sm text-muted-foreground">{item.aCTailNo}</p></div><Badge className="shrink-0" variant={item.status?.id === delayedStatus?.id ? 'destructive' : 'secondary'}>{item.status?.statusName ?? 'Unassigned'}</Badge></div><dl className="mt-3 grid min-w-0 gap-2 text-sm"><div className="min-w-0"><dt className="text-muted-foreground">Destination</dt><dd className="truncate font-medium">{item.destinationDetachment?.detachment ?? 'Unassigned'}</dd></div><div className="min-w-0"><dt className="text-muted-foreground">ETA</dt><dd className="break-words font-medium">{formatDateTime(item.estimatedTimeOfArrivalETA)}</dd></div></dl><div className="mt-3 flex justify-end gap-1 border-t pt-3">{canManageShipment(item) ? <><Button variant="ghost" size="sm" onClick={(event: React.MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); openEdit(item); }}><Edit className="mr-2 h-4 w-4" />Edit</Button><Button variant="ghost" size="sm" onClick={(event: React.MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); setToDelete(item); }}><Trash2 className="mr-2 h-4 w-4" />Delete</Button></> : <span className="text-sm text-muted-foreground">View only</span>}</div></div>)}
+            {filtered.map((item: TblShipmentDetails) => <div key={item.id} className="min-w-0 rounded-md border bg-card p-4 text-card-foreground" onClick={() => setSelectedId(item.id)}><div className="flex min-w-0 items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-medium">{item.iODNumber}</p><p className="truncate text-sm text-muted-foreground">{item.aCTailNo}</p></div><Badge className="shrink-0" variant={item.status?.id === delayedStatus?.id ? 'destructive' : 'secondary'}>{item.status?.statusName ?? 'Unassigned'}</Badge></div><dl className="mt-3 grid min-w-0 gap-2 text-sm"><div className="min-w-0"><dt className="text-muted-foreground">Destination</dt><dd className="truncate font-medium">{item.destinationDetachment?.detachment ?? 'Unassigned'}</dd></div><div className="min-w-0"><dt className="text-muted-foreground">{internationalFlightETALabel}</dt><dd className="break-words font-medium">{formatDateTime(item.estimatedTimeOfArrivalETA)}</dd></div></dl><div className="mt-3 flex justify-end gap-1 border-t pt-3">{canManageShipment(item) ? <><Button variant="ghost" size="sm" onClick={(event: React.MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); openEdit(item); }}><Edit className="mr-2 h-4 w-4" />Edit</Button><Button variant="ghost" size="sm" onClick={(event: React.MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); setToDelete(item); }}><Trash2 className="mr-2 h-4 w-4" />Delete</Button></> : <span className="text-sm text-muted-foreground">View only</span>}</div></div>)}
           </div>
           <div className="hidden w-full min-w-0 overflow-x-auto rounded-md border md:block">
-            <Table className="w-full min-w-[680px]"><TableHeader><TableRow><TableHead>IOD / Tail</TableHead><TableHead>Status</TableHead><TableHead>Destination</TableHead><TableHead>ETA</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader><TableBody>{filtered.map((item: TblShipmentDetails) => <TableRow key={item.id} className="cursor-pointer" onClick={() => setSelectedId(item.id)}><TableCell><p className="font-medium">{item.iODNumber}</p><p className="text-muted-foreground">{item.aCTailNo}</p></TableCell><TableCell><Badge variant={item.status?.id === delayedStatus?.id ? 'destructive' : 'secondary'}>{item.status?.statusName ?? 'Unassigned'}</Badge></TableCell><TableCell>{item.destinationDetachment?.detachment ?? 'Unassigned'}</TableCell><TableCell>{formatDateTime(item.estimatedTimeOfArrivalETA)}</TableCell><TableCell><div className="flex justify-end gap-1">{canManageShipment(item) ? <><Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={(event: React.MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); openEdit(item); }}><Edit className="h-4 w-4" /></Button><Button variant="ghost" size="icon-sm" aria-label="Delete" onClick={(event: React.MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); setToDelete(item); }}><Trash2 className="h-4 w-4" /></Button></> : <span className="text-sm text-muted-foreground">View only</span>}</div></TableCell></TableRow>)}</TableBody></Table>
+            <Table className="w-full min-w-[680px]"><TableHeader><TableRow><TableHead>IOD / Tail</TableHead><TableHead>Status</TableHead><TableHead>Destination</TableHead><TableHead className="whitespace-normal">{internationalFlightETALabel}</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader><TableBody>{filtered.map((item: TblShipmentDetails) => <TableRow key={item.id} className="cursor-pointer" onClick={() => setSelectedId(item.id)}><TableCell><p className="font-medium">{item.iODNumber}</p><p className="text-muted-foreground">{item.aCTailNo}</p></TableCell><TableCell><Badge variant={item.status?.id === delayedStatus?.id ? 'destructive' : 'secondary'}>{item.status?.statusName ?? 'Unassigned'}</Badge></TableCell><TableCell>{item.destinationDetachment?.detachment ?? 'Unassigned'}</TableCell><TableCell>{formatDateTime(item.estimatedTimeOfArrivalETA)}</TableCell><TableCell><div className="flex justify-end gap-1">{canManageShipment(item) ? <><Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={(event: React.MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); openEdit(item); }}><Edit className="h-4 w-4" /></Button><Button variant="ghost" size="icon-sm" aria-label="Delete" onClick={(event: React.MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); setToDelete(item); }}><Trash2 className="h-4 w-4" /></Button></> : <span className="text-sm text-muted-foreground">View only</span>}</div></TableCell></TableRow>)}</TableBody></Table>
           </div>
         </CardContent>
       </Card>
@@ -240,25 +316,42 @@ export default function HomePage() {
     </section>
   </div>
   <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-    <DialogContent className="max-h-[92dvh] w-[calc(100%-2rem)] max-w-none overflow-y-auto p-4 sm:w-[calc(100%-5rem)] sm:!max-w-2xl sm:p-6 lg:w-[calc(100%-6rem)] lg:!max-w-6xl xl:!max-w-7xl 2xl:!max-w-[1440px]">
+    <DialogContent className="max-h-[92dvh] w-[calc(100%-2rem)] max-w-none overflow-y-auto bg-white p-4 sm:w-[calc(100%-5rem)] sm:!max-w-2xl sm:p-6 lg:!max-w-4xl">
       <DialogHeader>
         <DialogTitle>{editing ? 'Edit shipment' : 'Create shipment'}</DialogTitle>
         <DialogDescription>{editing ? `Update ${editing.shipmentID}.` : 'The shipment ID will be generated automatically when saved.'}</DialogDescription>
       </DialogHeader>
-      <form onSubmit={save} className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[['iod','IOD Number','iODNumber'],['tail','A/C Tail No.','aCTailNo'],['awb','Airwaybill','airwaybill']].map(([id,label,key]: string[]) => (
-            <div key={id} className="space-y-2">
-              <Label htmlFor={id}>{label}{key !== 'airwaybill' && <><span className="text-destructive" aria-hidden="true"> *</span><span className="sr-only"> required</span></>}</Label>
-              <Input id={id} className="border-input" value={form[key as keyof FormState]} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setForm((current: FormState) => ({ ...current, [key]: event.target.value }))} required={key !== 'airwaybill'} />
-            </div>
-          ))}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <form
+        onSubmit={save}
+        onInvalidCapture={(event) => {
+          if (event.target instanceof HTMLElement) {
+            const section = event.target.closest("details");
+            if (section) section.open = true;
+          }
+        }}
+        className="space-y-4 [&_:is(input,textarea,[data-slot=select-trigger],[data-shipment-date-trigger])]:bg-white!"
+      >
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label>Status <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
+            <Label htmlFor="tail">Tail Num <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
+            <Input id="tail" className="border-input" value={form.aCTailNo} onChange={(event) => setForm((current) => ({ ...current, aCTailNo: event.target.value }))} required />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="shipment-destination">Destination <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
+            <Select value={form.destinationId} onValueChange={(value: string) => setForm((current: FormState) => ({ ...current, destinationId: value }))}>
+              <SelectTrigger id="shipment-destination" className="w-full border-input bg-background text-foreground"><SelectValue placeholder={destinationsLoading ? 'Loading destinations…' : 'Select destination'} /></SelectTrigger>
+              <SelectContent>
+                {manageableDestinations.filter((item: TlkpShipmentDestDet) => item.id && item.detachment?.trim()).map((item: TlkpShipmentDestDet) => <SelectItem key={item.id} value={item.id}>{item.detachment}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            {destinationsError && <p className="text-sm text-destructive">Destinations could not be loaded from tlkp_shipment_dest_det. Confirm this user has Read access to the table.</p>}
+            {!destinationsLoading && !destinationsError && destinations.length === 0 && <p className="text-sm text-muted-foreground">No destination records were returned from tlkp_shipment_dest_det.</p>}
+          </div>
+          <DateTimeField id="demand" label="Demand Date & Time" value={form.demandDateTime} onChange={(value: string) => setForm((current: FormState) => ({ ...current, demandDateTime: value }))} required />
+          <div className="space-y-2">
+            <Label htmlFor="shipment-status">Status <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
             <Select value={form.statusId} onValueChange={(value: string) => setForm((current: FormState) => ({ ...current, statusId: value }))}>
-              <SelectTrigger className="w-full border-input bg-background text-foreground"><SelectValue placeholder={statusesLoading ? 'Loading statuses…' : 'Select status'} /></SelectTrigger>
+              <SelectTrigger id="shipment-status" className="w-full border-input bg-background text-foreground"><SelectValue placeholder={statusesLoading ? 'Loading statuses…' : 'Select status'} /></SelectTrigger>
               <SelectContent>
                 {statuses.filter((item: TlkpShipmentStatus) => item.id && item.statusName?.trim()).map((item: TlkpShipmentStatus) => <SelectItem key={item.id} value={item.id}>{item.statusName}</SelectItem>)}
               </SelectContent>
@@ -267,42 +360,96 @@ export default function HomePage() {
             {!statusesLoading && !statusesError && statuses.length === 0 && <p className="text-sm text-muted-foreground">No active status records were returned.</p>}
           </div>
           <div className="space-y-2">
-            <Label>Destination <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
-            <Select value={form.destinationId} onValueChange={(value: string) => setForm((current: FormState) => ({ ...current, destinationId: value }))}>
-              <SelectTrigger className="w-full border-input bg-background text-foreground"><SelectValue placeholder={destinationsLoading ? 'Loading destinations…' : 'Select destination'} /></SelectTrigger>
-              <SelectContent>
-                {manageableDestinations.filter((item: TlkpShipmentDestDet) => item.id && item.detachment?.trim()).map((item: TlkpShipmentDestDet) => <SelectItem key={item.id} value={item.id}>{item.detachment}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            {destinationsError && <p className="text-sm text-destructive">Destinations could not be loaded from tlkp_shipment_dest_det. Confirm this user has Read access to the table.</p>}
-            {!destinationsLoading && !destinationsError && destinations.length === 0 && <p className="text-sm text-muted-foreground">No destination records were returned from tlkp_shipment_dest_det.</p>}
+            <Label htmlFor="iod">IOD Number <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
+            <Input id="iod" className="border-input" value={form.iODNumber} onChange={(event) => setForm((current) => ({ ...current, iODNumber: event.target.value }))} required />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="flight-number">Flight Number</Label>
-            <Input id="flight-number" className="border-input" value={form.flightNumber} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setForm((current: FormState) => ({ ...current, flightNumber: event.target.value }))} />
+            <Label htmlFor="awb">AWB</Label>
+            <Input id="awb" className="border-input" value={form.airwaybill} onChange={(event) => setForm((current) => ({ ...current, airwaybill: event.target.value }))} />
           </div>
         </div>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-3">
-          <DateTimeField id="demand" label="Demand Date & Time" value={form.demandDateTime} onChange={(value: string) => setForm((current: FormState) => ({ ...current, demandDateTime: value }))} required />
-          <DateTimeField id="etd" label="Estimated Time of Departure (ETD)" value={form.etd} onChange={(value: string) => setForm((current: FormState) => ({ ...current, etd: value }))} />
-          <DateTimeField id="eta" label="Estimated Time of Arrival (ETA)" value={form.eta} onChange={(value: string) => setForm((current: FormState) => ({ ...current, eta: value }))} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[['mpn','MPN','mPN'],['nsn','NSN','nSN'],['quantity','Quantity','quantity']].map(([id,label,key]: string[]) => (
-            <div key={id} className="space-y-2">
-              <Label htmlFor={id}>{label} <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
-              <Input id={id} className="border-input" type={key === 'quantity' ? 'number' : 'text'} min={key === 'quantity' ? '1' : undefined} value={form[key as keyof FormState]} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setForm((current: FormState) => ({ ...current, [key]: event.target.value }))} required />
+        <details className="rounded-lg border bg-white" open>
+          <summary className={shipmentSectionHeaderClass}>Spares Information</summary>
+          <div className="space-y-4 px-4 pb-4 pt-1">
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="nsn">NSN <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
+                <Input id="nsn" className="border-input" value={form.nSN} onChange={(event) => setForm((current) => ({ ...current, nSN: event.target.value }))} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="mpn">MPN <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
+                <Input id="mpn" className="border-input" value={form.mPN} onChange={(event) => setForm((current) => ({ ...current, mPN: event.target.value }))} required />
+              </div>
             </div>
-          ))}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="description">Spares Description <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
-          <Textarea id="description" className="min-h-24 border-input" value={form.sparesDescription} onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setForm((current: FormState) => ({ ...current, sparesDescription: event.target.value }))} required />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="remarks">Remarks</Label>
-          <Textarea id="remarks" className="border-input" value={form.remarks} onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setForm((current: FormState) => ({ ...current, remarks: event.target.value }))} />
-        </div>
+            <div className="space-y-2">
+              <Label htmlFor="description">Description <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
+              <Textarea id="description" className="min-h-24 border-input" value={form.sparesDescription} onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setForm((current: FormState) => ({ ...current, sparesDescription: event.target.value }))} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="quantity">Quantity <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only"> required</span></Label>
+              <Input id="quantity" className="border-input" type="number" min="1" value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="remarks">Remark</Label>
+              <Textarea id="remarks" className="border-input" value={form.remarks} onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setForm((current: FormState) => ({ ...current, remarks: event.target.value }))} />
+            </div>
+          </div>
+        </details>
+        <details className="rounded-lg border bg-white">
+          <summary className={shipmentSectionHeaderClass}>International Transport Information</summary>
+          <div className="space-y-4 px-4 pb-4 pt-1">
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              {showExtraShipmentFields && (
+                <div className="space-y-2">
+                  <Label htmlFor="international-flight-type">{internationalFlightTypeField.label}</Label>
+                  <Select value={form.internationalFlightType} onValueChange={(value) => {
+                    const type = internationalFlightTypeField.options.find((option) => option === value);
+                    if (type) setForm((current) => ({ ...current, internationalFlightType: type }));
+                  }}>
+                    <SelectTrigger id="international-flight-type"><SelectValue placeholder="Select flight type" /></SelectTrigger>
+                    <SelectContent>
+                      {internationalFlightTypeField.options.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="flight-number">International Flight Number</Label>
+                <Input id="flight-number" className="border-input" value={form.flightNumber} onChange={(event) => setForm((current) => ({ ...current, flightNumber: event.target.value }))} />
+              </div>
+              <DateTimeField id="etd" label={internationalFlightETDLabel} value={form.etd} onChange={(value: string) => setForm((current: FormState) => ({ ...current, etd: value }))} />
+              <DateTimeField id="eta" label={internationalFlightETALabel} value={form.eta} onChange={(value: string) => setForm((current: FormState) => ({ ...current, eta: value }))} />
+            </div>
+          </div>
+        </details>
+        {showExtraShipmentFields && (
+          <details className="rounded-lg border bg-white">
+            <summary className={shipmentSectionHeaderClass}>Domestic Transport Information</summary>
+            <div className="space-y-4 px-4 pb-4 pt-1">
+              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="domestic-flight-number">{domesticFlightNumberField.label}</Label>
+                  <Input
+                    id="domestic-flight-number"
+                    className="border-input"
+                    maxLength={domesticFlightNumberField.maxLength}
+                    value={form.domesticFlightNumber}
+                    onChange={(event) => setForm((current) => ({ ...current, domesticFlightNumber: event.target.value }))}
+                  />
+                </div>
+                {domesticMilestones.map(renderMilestone)}
+              </div>
+            </div>
+          </details>
+        )}
+        {showExtraShipmentFields && (
+          <details className="rounded-lg border bg-white">
+            <summary className={shipmentSectionHeaderClass}>Clearance &amp; Arrival</summary>
+            <div className="grid min-w-0 gap-4 px-4 pb-4 pt-1 sm:grid-cols-2">
+              {clearanceMilestones.map(renderMilestone)}
+            </div>
+          </details>
+        )}
         <DialogFooter className="gap-4 sm:gap-4">
           <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
           <Button type="submit" disabled={statusesLoading || destinationsLoading || statuses.length === 0 || destinations.length === 0 || createShipment.isPending || updateShipment.isPending || createHistory.isPending}>{createShipment.isPending || updateShipment.isPending || createHistory.isPending ? 'Saving…' : 'Save shipment'}</Button>

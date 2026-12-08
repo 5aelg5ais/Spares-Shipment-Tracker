@@ -3,11 +3,23 @@ import type { LocalData } from '../../app-gen-sdk/data/common/table-mapping-type
 import type { IAppGenDataClient, TableRow } from '../../app-gen-sdk/data/common/types';
 import { getInMemoryDataSourceOperations } from '../../app-gen-sdk/data/in-memory/in-memory-data-source-operations';
 import { AppGenLocalDataClient } from '../../app-gen-sdk/data/local/local-data-client';
+import { shipmentMilestones } from '@/lib/shipment-milestones';
 
 const storeName = 'data';
 const snapshotKey = 'shipment-tables';
 const statusTable = 'cr9e5_tlkp_shipment_status';
 const statusId = 'cr9e5_tlkp_shipment_statusid';
+
+function migrateShipmentMilestones(rows: TableRow[]): void {
+  for (const row of rows) {
+    for (const { schemaName } of shipmentMilestones) {
+      const oldName = schemaName.replace('crf9c_', 'cr9e5_');
+      if (!Object.hasOwn(row, oldName)) continue;
+      if (!Object.hasOwn(row, schemaName)) row[schemaName] = row[oldName];
+      delete row[oldName];
+    }
+  }
+}
 
 function syncStatusFixtures(saved: TableRow[], fixtures: TableRow[]): TableRow[] {
   // Refresh the standard choices by ID so existing local lookups stay valid.
@@ -47,6 +59,9 @@ async function withTables<T>(
           const tables = getDataModelConfig().tableMappings.map(({ apiMetadataTableId }) => {
             const fixtureRows = structuredClone(fixtures[apiMetadataTableId] ?? []);
             const savedRows = saved.get(apiMetadataTableId);
+            if (apiMetadataTableId === 'cr9e5_tbl_shipment_details' && savedRows) {
+              migrateShipmentMilestones(savedRows);
+            }
             return {
               apiMetadataTableId,
               data: apiMetadataTableId === statusTable

@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import { domesticFlightNumberField, internationalFlightTypeField } from '@/lib/shipment-milestones';
+
+const optionalMilestone = z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/, 'DateTime must be in ISO format')
+  .nullish();
 
 /**
  * Zod schema for TblShipmentDetails validation
@@ -12,6 +17,13 @@ export const TblShipmentDetailsSchema = z.object({
   destinationDetachment: z.object({ id: z.string().uuid(), detachment: z.string() }),
   estimatedTimeOfArrivalETA: z.string().optional(),
   estimatedTimeOfDepartureETD: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/, "DateTime must be in ISO format").optional(),
+  rtafLetterClearance: optionalMilestone,
+  customCleared: optionalMilestone,
+  arrivalAtDet: optionalMilestone,
+  domesticETD: optionalMilestone,
+  domesticETA: optionalMilestone,
+  domesticFlightNumber: z.string().max(domesticFlightNumberField.maxLength).nullish(),
+  internationalFlightType: z.enum(internationalFlightTypeField.options).nullish(),
   flightNumber: z.string().optional(),
   iODNumber: z.string().min(1, { message: "IOD_Number is required" }),
   mPN: z.string().min(1, { message: "MPN is required" }),
