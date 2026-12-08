@@ -1,6 +1,6 @@
 import dataModelConfig from '../../../.internal/data-model-config.json';
 import type { DataModelConfig } from './table-mapping-types';
-import { domesticFlightNumberField, internationalFlightTypeField, shipmentMilestones, shipmentMilestonesEnabled } from '@/lib/shipment-milestones';
+import { domesticFlightNumberField, internationalFlightTypeField, shipmentMilestones } from '@/lib/shipment-milestones';
 
 const extraShipmentColumns = [
   ...shipmentMilestones.map((field) => ({ ...field, type: 'DateAndTime' as const, maxLength: undefined })),
@@ -44,5 +44,5 @@ export function getDataModelConfig(
   if (baseConfig.updateInProgress && throwIfUpdateInProgress) {
     throw new Error('The data model configuration is currently being updated.');
   }
-  return shipmentMilestonesEnabled() ? configWithMilestones : baseConfig;
+  return configWithMilestones;
 }

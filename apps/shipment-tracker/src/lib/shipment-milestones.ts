@@ -1,5 +1,3 @@
-import { isLocalDevelopment } from '@/dev/local-mode';
-
 export const shipmentMilestones = [
   { key: 'rtafLetterClearance', label: 'RTAF Letter Clearance', schemaName: 'crf9c_rtafletterclearance' },
   { key: 'customCleared', label: 'Custom Cleared', schemaName: 'crf9c_customcleared' },
@@ -26,7 +24,3 @@ export const domesticFlightNumberField = {
   schemaName: 'crf9c_domesticflightnumber',
   maxLength: 100,
 } as const;
-
-export function shipmentMilestonesEnabled(): boolean {
-  return isLocalDevelopment() || import.meta.env.VITE_ENABLE_SHIPMENT_MILESTONES === 'true';
-}

@@ -19,10 +19,10 @@ by Vite if it differs from 5173, and keep `?useLocalData=true` in the URL.
 - Local mode is available on the Vite development server. The deployed app uses
   Dataverse and the Microsoft 365 user context.
 
-### Enable shipment milestones in Dataverse
+### Shipment milestone columns in Dataverse
 
-The new shipment fields are available in local development. Before enabling them
-in a deployment, add the following optional columns to `tbl_shipment_details`.
+The app expects the following columns to exist on `tbl_shipment_details` in
+the target Dataverse environment. Values in these columns are optional.
 Use the same Date and Time settings as the existing ETD column.
 
 | Display name | Dataverse logical name | Column type |
@@ -38,9 +38,8 @@ Use the same Date and Time settings as the existing ETD column.
 The tracker presents Military and Commercial for International Flight Type and
 saves the selected label as text.
 
-Publish the columns, then set `VITE_ENABLE_SHIPMENT_MILESTONES=true` in the
-environment that runs `npm run build` before deploying that build. Builds
-without this setting continue to work with the current Dataverse schema.
+Publish the columns before deploying the app. Run `npm run build` to create
+the production build with all shipment fields enabled.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 

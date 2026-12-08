@@ -35,7 +35,7 @@ import { useUser } from '@/hooks/use-user';
 import { useDirectoryUsers } from '@/hooks/use-directory-users';
 import { isLocalDevelopment } from '@/dev/local-mode';
 import { cn } from '@/lib/utils';
-import { domesticFlightNumberField, internationalFlightTypeField, shipmentMilestones, shipmentMilestonesEnabled, type InternationalFlightType, type ShipmentMilestoneDates } from '@/lib/shipment-milestones';
+import { domesticFlightNumberField, internationalFlightTypeField, shipmentMilestones, type InternationalFlightType, type ShipmentMilestoneDates } from '@/lib/shipment-milestones';
 
 const domesticMilestones = shipmentMilestones.filter(({ key }) => key === "domesticETD" || key === "domesticETA");
 const clearanceMilestones = shipmentMilestones.filter((milestone) => !domesticMilestones.some(({ key }) => key === milestone.key));
@@ -105,8 +105,6 @@ function DateTimeField({ id, label, value, onChange, required = false }: { id: s
 export default function HomePage() {
   const localMode = import.meta.env.DEV && isLocalDevelopment();
   const enforceAccessRights = localMode || enforceDeployedAccessRights;
-  const showExtraShipmentFields = shipmentMilestonesEnabled();
-  const visibleMilestones = showExtraShipmentFields ? shipmentMilestones : [];
   const { data: user } = useUser();
   const { data: accessTypes = [], isLoading: accessTypesLoading, isError: accessTypesError } = useTlkpShipmentAccessTypeList({ orderBy: ['accessLevel asc'] });
   const { data: shipments = [], isLoading: shipmentsLoading, isError: shipmentsError } = useTblShipmentDetailsList({ orderBy: ['demandDateTime desc'] });
@@ -178,7 +176,7 @@ export default function HomePage() {
     if (!firstDestination) { toast.error('No assigned detachment is available for shipment creation.'); return; }
     const now = new Date(); setEditing(undefined); setForm({ ...emptyForm, statusId: statuses[0]?.id ?? '', destinationId: firstDestination.id, demandDateTime: now.toISOString() }); setDialogOpen(true);
   };
-  const openEdit = (item: TblShipmentDetails) => { if (!item.status?.id || !item.destinationDetachment?.id) { toast.error('This shipment is missing status or destination data and cannot be edited.'); return; } if (!canManageShipment(item)) { toast.error('You cannot edit shipments for this detachment.'); return; } setEditing(item); setForm({ iODNumber: item.iODNumber, aCTailNo: item.aCTailNo, airwaybill: item.airwaybill ?? '', flightNumber: item.flightNumber ?? '', domesticFlightNumber: item.domesticFlightNumber ?? '', internationalFlightType: item.internationalFlightType ?? '', statusId: item.status.id, destinationId: item.destinationDetachment.id, demandDateTime: item.demandDateTime, etd: item.estimatedTimeOfDepartureETD ?? '', eta: item.estimatedTimeOfArrivalETA ?? '', milestones: Object.fromEntries(visibleMilestones.map(({ key }) => [key, item[key]])), mPN: item.mPN, nSN: item.nSN, sparesDescription: item.sparesDescription, quantity: String(item.quantity), remarks: item.remarks ?? '' }); setDialogOpen(true); };
+  const openEdit = (item: TblShipmentDetails) => { if (!item.status?.id || !item.destinationDetachment?.id) { toast.error('This shipment is missing status or destination data and cannot be edited.'); return; } if (!canManageShipment(item)) { toast.error('You cannot edit shipments for this detachment.'); return; } setEditing(item); setForm({ iODNumber: item.iODNumber, aCTailNo: item.aCTailNo, airwaybill: item.airwaybill ?? '', flightNumber: item.flightNumber ?? '', domesticFlightNumber: item.domesticFlightNumber ?? '', internationalFlightType: item.internationalFlightType ?? '', statusId: item.status.id, destinationId: item.destinationDetachment.id, demandDateTime: item.demandDateTime, etd: item.estimatedTimeOfDepartureETD ?? '', eta: item.estimatedTimeOfArrivalETA ?? '', milestones: Object.fromEntries(shipmentMilestones.map(({ key }) => [key, item[key]])), mPN: item.mPN, nSN: item.nSN, sparesDescription: item.sparesDescription, quantity: String(item.quantity), remarks: item.remarks ?? '' }); setDialogOpen(true); };
   const nextShipmentId = () => { const highest = shipments.reduce((max: number, item: TblShipmentDetails) => { const match = /^Shipment_(\d+)$/i.exec(item.shipmentID.trim()); return match ? Math.max(max, Number(match[1])) : max; }, 0); return `Shipment_${highest + 1}`; };
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -190,7 +188,7 @@ export default function HomePage() {
     if (!canManageDestination(destination.detachment)) { toast.error('You can only save shipments for your assigned detachments.'); return; }
     const quantity = Number(form.quantity);
     if (!form.iODNumber.trim() || !form.aCTailNo.trim() || !form.mPN.trim() || !form.nSN.trim() || !form.sparesDescription.trim() || !form.demandDateTime || !Number.isInteger(quantity) || quantity < 1) { toast.error('Complete all required fields and enter a valid quantity.'); return; }
-    const payload = { shipmentID: editing?.shipmentID ?? nextShipmentId(), iODNumber: form.iODNumber.trim(), aCTailNo: form.aCTailNo.trim(), airwaybill: form.airwaybill.trim() || undefined, flightNumber: form.flightNumber.trim() || undefined, status: { id: status.id, statusName: status.statusName }, destinationDetachment: { id: destination.id, detachment: destination.detachment }, demandDateTime: form.demandDateTime, estimatedTimeOfDepartureETD: form.etd || undefined, estimatedTimeOfArrivalETA: form.eta || undefined, ...form.milestones, ...(showExtraShipmentFields && { internationalFlightType: form.internationalFlightType || null, domesticFlightNumber: form.domesticFlightNumber.trim() || null }), mPN: form.mPN.trim(), nSN: form.nSN.trim(), sparesDescription: form.sparesDescription.trim(), quantity, remarks: form.remarks.trim() || undefined };
+    const payload = { shipmentID: editing?.shipmentID ?? nextShipmentId(), iODNumber: form.iODNumber.trim(), aCTailNo: form.aCTailNo.trim(), airwaybill: form.airwaybill.trim() || undefined, flightNumber: form.flightNumber.trim() || undefined, status: { id: status.id, statusName: status.statusName }, destinationDetachment: { id: destination.id, detachment: destination.detachment }, demandDateTime: form.demandDateTime, estimatedTimeOfDepartureETD: form.etd || undefined, estimatedTimeOfArrivalETA: form.eta || undefined, ...form.milestones, internationalFlightType: form.internationalFlightType || null, domesticFlightNumber: form.domesticFlightNumber.trim() || null, mPN: form.mPN.trim(), nSN: form.nSN.trim(), sparesDescription: form.sparesDescription.trim(), quantity, remarks: form.remarks.trim() || undefined };
     try {
       const saved = editing ? await updateShipment.mutateAsync({ id: editing.id, changedFields: payload }) : await createShipment.mutateAsync(payload);
       setSelectedId(saved.id);
@@ -250,21 +248,19 @@ export default function HomePage() {
       ['Remark', selected.remarks],
     ] },
     { title: 'International Transport Information', fields: [
-      ...(showExtraShipmentFields ? [[internationalFlightTypeField.label, selected.internationalFlightType] as const] : []),
+      [internationalFlightTypeField.label, selected.internationalFlightType],
       ['International Flight Number', selected.flightNumber],
       [internationalFlightETDLabel, formatDateTime(selected.estimatedTimeOfDepartureETD)],
       [internationalFlightETALabel, formatDateTime(selected.estimatedTimeOfArrivalETA)],
     ] },
-    ...(showExtraShipmentFields ? [
-      { title: 'Domestic Transport Information', fields: [
-        [domesticFlightNumberField.label, selected.domesticFlightNumber] as const,
-        ...domesticMilestones.map(({ key, label }) => [label, formatDateTime(selected[key] ?? undefined)] as const),
-      ] },
-      { title: 'Clearance & Arrival', fields: clearanceMilestones.map(({ key, label }) => [label, formatDateTime(selected[key] ?? undefined)] as const) },
-    ] : []),
+    { title: 'Domestic Transport Information', fields: [
+      [domesticFlightNumberField.label, selected.domesticFlightNumber] as const,
+      ...domesticMilestones.map(({ key, label }) => [label, formatDateTime(selected[key] ?? undefined)] as const),
+    ] },
+    { title: 'Clearance & Arrival', fields: clearanceMilestones.map(({ key, label }) => [label, formatDateTime(selected[key] ?? undefined)] as const) },
   ] : [];
 
-  const exportCsv = () => { const headers = ['Shipment ID','IOD Number','A/C Tail No.','Airwaybill','International Flight Number',...(showExtraShipmentFields ? [internationalFlightTypeField.label, domesticFlightNumberField.label] : []),'Status','Destination','Demand Date & Time',internationalFlightETDLabel,internationalFlightETALabel,...visibleMilestones.map(({ label }) => label),'MPN','NSN','Spares Description','Quantity','Remarks']; const rows = filtered.map((item: TblShipmentDetails) => [item.shipmentID,item.iODNumber,item.aCTailNo,item.airwaybill ?? '',item.flightNumber ?? '',...(showExtraShipmentFields ? [item.internationalFlightType ?? '', item.domesticFlightNumber ?? ''] : []),item.status?.statusName ?? 'Unassigned',item.destinationDetachment?.detachment ?? 'Unassigned',item.demandDateTime,item.estimatedTimeOfDepartureETD ?? '',item.estimatedTimeOfArrivalETA ?? '',...visibleMilestones.map(({ key }) => item[key] ?? ''),item.mPN,item.nSN,item.sparesDescription,String(item.quantity),item.remarks ?? '']); const csv = [headers,...rows].map((row: string[]) => row.map((cell: string) => `"${cell.replaceAll('"','""')}"`).join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const link = document.createElement('a'); link.href = url; link.download = 'shipment-export.csv'; link.click(); URL.revokeObjectURL(url); };
+  const exportCsv = () => { const headers = ['Shipment ID','IOD Number','A/C Tail No.','Airwaybill','International Flight Number',internationalFlightTypeField.label,domesticFlightNumberField.label,'Status','Destination','Demand Date & Time',internationalFlightETDLabel,internationalFlightETALabel,...shipmentMilestones.map(({ label }) => label),'MPN','NSN','Spares Description','Quantity','Remarks']; const rows = filtered.map((item: TblShipmentDetails) => [item.shipmentID,item.iODNumber,item.aCTailNo,item.airwaybill ?? '',item.flightNumber ?? '',item.internationalFlightType ?? '',item.domesticFlightNumber ?? '',item.status?.statusName ?? 'Unassigned',item.destinationDetachment?.detachment ?? 'Unassigned',item.demandDateTime,item.estimatedTimeOfDepartureETD ?? '',item.estimatedTimeOfArrivalETA ?? '',...shipmentMilestones.map(({ key }) => item[key] ?? ''),item.mPN,item.nSN,item.sparesDescription,String(item.quantity),item.remarks ?? '']); const csv = [headers,...rows].map((row: string[]) => row.map((cell: string) => `"${cell.replaceAll('"','""')}"`).join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const link = document.createElement('a'); link.href = url; link.download = 'shipment-export.csv'; link.click(); URL.revokeObjectURL(url); };
 
   return <main className="flex-1 bg-background text-foreground"><div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6 p-4 sm:p-6 lg:p-8">
     <header className="flex flex-col gap-4 rounded-lg border bg-card p-5 text-card-foreground shadow-sm lg:flex-row lg:items-center lg:justify-between"><div><div className="mb-2 flex items-center gap-2"><Truck className="h-6 w-6" /><Badge variant="secondary">Logistics command</Badge></div><h1 className="text-2xl font-semibold">Shipment Tracker</h1><p className="text-muted-foreground">Signed in as {user?.fullName ?? 'Current user'}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setAccessDialogOpen(true)}><ShieldCheck className="mr-2 h-4 w-4" />View Access</Button>{canManageShipments && <Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" />New shipment</Button>}<Button variant="outline" onClick={exportCsv}><Download className="mr-2 h-4 w-4" />Export CSV</Button></div></header>
@@ -399,20 +395,18 @@ export default function HomePage() {
           <summary className={shipmentSectionHeaderClass}>International Transport Information</summary>
           <div className="space-y-4 px-4 pb-4 pt-1">
             <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-              {showExtraShipmentFields && (
-                <div className="space-y-2">
-                  <Label htmlFor="international-flight-type">{internationalFlightTypeField.label}</Label>
-                  <Select value={form.internationalFlightType} onValueChange={(value) => {
-                    const type = internationalFlightTypeField.options.find((option) => option === value);
-                    if (type) setForm((current) => ({ ...current, internationalFlightType: type }));
-                  }}>
-                    <SelectTrigger id="international-flight-type"><SelectValue placeholder="Select flight type" /></SelectTrigger>
-                    <SelectContent>
-                      {internationalFlightTypeField.options.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              <div className="space-y-2">
+                <Label htmlFor="international-flight-type">{internationalFlightTypeField.label}</Label>
+                <Select value={form.internationalFlightType} onValueChange={(value) => {
+                  const type = internationalFlightTypeField.options.find((option) => option === value);
+                  if (type) setForm((current) => ({ ...current, internationalFlightType: type }));
+                }}>
+                  <SelectTrigger id="international-flight-type"><SelectValue placeholder="Select flight type" /></SelectTrigger>
+                  <SelectContent>
+                    {internationalFlightTypeField.options.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="flight-number">International Flight Number</Label>
                 <Input id="flight-number" className="border-input" value={form.flightNumber} onChange={(event) => setForm((current) => ({ ...current, flightNumber: event.target.value }))} />
@@ -422,34 +416,30 @@ export default function HomePage() {
             </div>
           </div>
         </details>
-        {showExtraShipmentFields && (
-          <details className="rounded-lg border bg-white">
-            <summary className={shipmentSectionHeaderClass}>Domestic Transport Information</summary>
-            <div className="space-y-4 px-4 pb-4 pt-1">
-              <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="domestic-flight-number">{domesticFlightNumberField.label}</Label>
-                  <Input
-                    id="domestic-flight-number"
-                    className="border-input"
-                    maxLength={domesticFlightNumberField.maxLength}
-                    value={form.domesticFlightNumber}
-                    onChange={(event) => setForm((current) => ({ ...current, domesticFlightNumber: event.target.value }))}
-                  />
-                </div>
-                {domesticMilestones.map(renderMilestone)}
+        <details className="rounded-lg border bg-white">
+          <summary className={shipmentSectionHeaderClass}>Domestic Transport Information</summary>
+          <div className="space-y-4 px-4 pb-4 pt-1">
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="domestic-flight-number">{domesticFlightNumberField.label}</Label>
+                <Input
+                  id="domestic-flight-number"
+                  className="border-input"
+                  maxLength={domesticFlightNumberField.maxLength}
+                  value={form.domesticFlightNumber}
+                  onChange={(event) => setForm((current) => ({ ...current, domesticFlightNumber: event.target.value }))}
+                />
               </div>
+              {domesticMilestones.map(renderMilestone)}
             </div>
-          </details>
-        )}
-        {showExtraShipmentFields && (
-          <details className="rounded-lg border bg-white">
-            <summary className={shipmentSectionHeaderClass}>Clearance &amp; Arrival</summary>
-            <div className="grid min-w-0 gap-4 px-4 pb-4 pt-1 sm:grid-cols-2">
-              {clearanceMilestones.map(renderMilestone)}
-            </div>
-          </details>
-        )}
+          </div>
+        </details>
+        <details className="rounded-lg border bg-white">
+          <summary className={shipmentSectionHeaderClass}>Clearance &amp; Arrival</summary>
+          <div className="grid min-w-0 gap-4 px-4 pb-4 pt-1 sm:grid-cols-2">
+            {clearanceMilestones.map(renderMilestone)}
+          </div>
+        </details>
         <DialogFooter className="gap-4 sm:gap-4">
           <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
           <Button type="submit" disabled={statusesLoading || destinationsLoading || statuses.length === 0 || destinations.length === 0 || createShipment.isPending || updateShipment.isPending || createHistory.isPending}>{createShipment.isPending || updateShipment.isPending || createHistory.isPending ? 'Saving…' : 'Save shipment'}</Button>
